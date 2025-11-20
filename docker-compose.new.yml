@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartmcq-postgres
+    environment:
+      POSTGRES_USER: smartmcq
+      POSTGRES_PASSWORD: smartmcq_password_2024
+      POSTGRES_DB: smartmcq_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartmcq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smartmcq-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smartmcq-backend
+    environment:
+      DATABASE_URL: postgresql://smartmcq:smartmcq_password_2024@postgres:5432/smartmcq_db?schema=public
+      JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
+      PORT: 3001
+      NODE_ENV: production
+      CORS_ORIGIN: http://localhost:3000
+      MAX_FILE_SIZE_MB: 10
+      UPLOAD_DIR: /app/uploads
+      TEMP_DIR: /app/temp
+    ports:
+      - "3001:3001"
+    volumes:
+      - backend_uploads:/app/uploads
+      - backend_temp:/app/temp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - smartmcq-network
+
+  # Frontend Web App
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartmcq-frontend
+    environment:
+      VITE_API_URL: http://localhost:3001/api
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - smartmcq-network
+
+volumes:
+  postgres_data:
+    name: smartmcq_postgres_data
+  backend_uploads:
+    name: smartmcq_backend_uploads
+  backend_temp:
+    name: smartmcq_backend_temp
+
+networks:
+  smartmcq-network:
+    name: smartmcq-network
+    driver: bridge

@@ -1,0 +1,212 @@
+// Prisma schema for SmartMCQ Enhanced
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  xp           Int       @default(0)
+  level        Int       @default(1)
+  streakDays   Int       @default(0)
+  lastActivity DateTime? @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  studyMaterials      StudyMaterial[]
+  quizSessions        QuizSession[]
+  graphProblems       GraphProblem[]
+  emergencyContacts   EmergencyContact[]
+  aiChatMessages      AiChatMessage[]
+  supportTickets      SupportTicket[]
+  courseProgress      CourseProgress[]
+
+  @@map("users")
+}
+
+model StudyMaterial {
+  id         String   @id @default(uuid())
+  userId     String
+  title      String
+  subject    String
+  content    String   @db.Text
+  sourceType String   @default("manual") // manual, file, ocr
+  tags       String[] @default([])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizSessions QuizSession[]
+
+  @@map("study_materials")
+}
+
+model QuizSession {
+  id              String   @id @default(uuid())
+  userId          String
+  materialId      String?
+  title           String
+  subject         String
+  questions       Json // Array of MCQQuestion objects
+  userAnswers     Json // Map of questionId -> selectedOptionId
+  score           Float
+  totalQuestions  Int
+  correctAnswers  Int
+  difficulty      String   @default("medium")
+  durationSeconds Int?
+  completedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material StudyMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@map("quiz_sessions")
+}
+
+model GraphProblem {
+  id                  String   @id @default(uuid())
+  userId              String
+  title               String
+  description         String?
+  dataSeries          Json // Array of { seriesId, label, color, points: { x, y }[] }
+  solutionExplanation String?  @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("graph_problems")
+}
+
+model DcPerk {
+  id          String   @id @default(uuid())
+  title       String
+  type        String // event, freebie, discount, party
+  location    String?
+  description String   @db.Text
+  dateStart   DateTime?
+  dateEnd     DateTime?
+  tags        String[] @default([])
+  linkUrl     String?
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("dc_perks")
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  subject     String
+  title       String
+  level       String // intro, intermediate, advanced
+  description String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lessons        Lesson[]
+  courseProgress CourseProgress[]
+
+  @@map("courses")
+}
+
+model Lesson {
+  id        String   @id @default(uuid())
+  courseId  String
+  title     String
+  summary   String?
+  content   String   @db.Text
+  resources Json // Array of { label, url }
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course         Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonProgress LessonProgress[]
+
+  @@map("lessons")
+}
+
+model CourseProgress {
+  id          String    @id @default(uuid())
+  userId      String
+  courseId    String
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonProgress  LessonProgress[]
+
+  @@unique([userId, courseId])
+  @@map("course_progress")
+}
+
+model LessonProgress {
+  id               String    @id @default(uuid())
+  courseProgressId String
+  lessonId         String
+  completed        Boolean   @default(false)
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  courseProgress CourseProgress @relation(fields: [courseProgressId], references: [id], onDelete: Cascade)
+  lesson         Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([courseProgressId, lessonId])
+  @@map("lesson_progress")
+}
+
+model SupportTicket {
+  id          String   @id @default(uuid())
+  userId      String
+  category    String // bug, feature, question
+  title       String
+  description String   @db.Text
+  status      String   @default("open") // open, in_progress, closed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("support_tickets")
+}
+
+model EmergencyContact {
+  id          String   @id @default(uuid())
+  userId      String
+  phoneNumber String
+  label       String
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("emergency_contacts")
+}
+
+model AiChatMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  role      String // user, assistant
+  text      String   @db.Text
+  imageUrl  String?
+  sessionId String?  @default("default")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ai_chat_messages")
+}
