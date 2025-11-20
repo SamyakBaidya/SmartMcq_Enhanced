@@ -1,0 +1,111 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: smartmcq-postgres
+    environment:
+      POSTGRES_USER: smartmcq
+      POSTGRES_PASSWORD: smartpass
+      POSTGRES_DB: smartdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d
+
+  apigateway:
+    build: ./ApiGateway
+    container_name: smartmcq-apigateway
+    ports:
+      - "8000:8000"
+    environment:
+      AUTH_SERVICE_URL: "http://authservice:8001"
+      ACADEMIC_SERVICE_URL: "http://academicservice:8002"
+      SMARTSCAN_SERVICE_URL: "http://smartscanservice:8003"
+      CAREER_SERVICE_URL: "http://careerservice:8004"
+      CAMPUS_SERVICE_URL: "http://campuslifeservice:8005"
+      SAFETY_SERVICE_URL: "http://safetyservice:8006"
+      AI_SERVICE_URL: "http://aiservice:8007"
+      JWT_SECRET: "supersecretdevkey"
+    volumes:
+      - ./frontend:/app/frontend
+    depends_on:
+      - authservice
+      - academicservice
+      - smartscanservice
+      - careerservice
+      - campuslifeservice
+      - safetyservice
+      - aiservice
+
+  authservice:
+    build: ./AuthService
+    container_name: smartmcq-authservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+      JWT_SECRET: "supersecretdevkey"
+    depends_on:
+      - postgres
+
+  academicservice:
+    build: ./AcademicService
+    container_name: smartmcq-academicservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+  smartscanservice:
+    build: ./SmartScanService
+    container_name: smartmcq-smartscanservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+  careerservice:
+    build: ./CareerService
+    container_name: smartmcq-careerservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+  campuslifeservice:
+    build: ./CampusLifeService
+    container_name: smartmcq-campuslifeservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+  safetyservice:
+    build: ./SafetyService
+    container_name: smartmcq-safetyservice
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+  aiservice:
+    build: ./AIService
+    container_name: smartmcq-aiservice
+    environment:
+      GEMINI_API_KEY: "${GEMINI_API_KEY}"
+    ports:
+      - "8007:8007"
+    depends_on:
+      - postgres
+
+  scraperworker:
+    build: ./ScraperWorker
+    container_name: smartmcq-scraperworker
+    environment:
+      POSTGRES_DSN: "postgresql+asyncpg://smartmcq:smartpass@postgres:5432/smartdb"
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+
